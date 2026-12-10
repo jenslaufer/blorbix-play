@@ -83,7 +83,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, name: "", segment: "blorbix-news", hp: "" }),
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
         });
         if (res.status === 400) return show("Please check your email address.", "err");
         if (!res.ok) throw new Error(String(res.status));
