@@ -66,7 +66,7 @@
     const ENDPOINT = "https://auth.solytics.de/t/blorbix/marketing/public/lead-capture";
     const form = document.getElementById("form"), msg = document.getElementById("msg"), btn = document.getElementById("send");
     const show = (text, cls) => { msg.textContent = text; msg.className = cls || ""; };
-    const done = () => { form.reset(); show("Almost done – please confirm the email we just sent you.", "ok"); };
+    const done = () => { form.reset(); show("Almost done – if you are not on the list yet, you will get an email with a confirmation link.", "ok"); };
     const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
     form.addEventListener("submit", async (e) => {
@@ -83,6 +83,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, name: "", segment: "blorbix-news", hp: "" }),
+          signal: AbortSignal.timeout(15000),
         });
         if (res.status === 400) return show("Please check your email address.", "err");
         if (!res.ok) throw new Error(String(res.status));
