@@ -43,18 +43,18 @@
     <p>We write to you when Blorbix Games releases a new game. Nothing else.</p>
     <form id="form" novalidate>
       <label class="field">Email address
-        <input type="email" id="email" name="email" autocomplete="email" inputmode="email" required>
+        <input type="email" id="email" autocomplete="email" inputmode="email" required>
       </label>
       <label class="check">
-        <input type="checkbox" id="age" name="age" required>
+        <input type="checkbox" id="age" required>
         <span>I am at least 16 years old</span>
       </label>
       <div class="hp" aria-hidden="true">
-        <label>Leave this empty <input type="text" id="hp" name="website" tabindex="-1" autocomplete="off"></label>
+        <label>Leave this empty <input type="text" id="hp" tabindex="-1" autocomplete="off"></label>
       </div>
       <button type="submit" id="send">Sign up</button>
       <p id="msg" role="status" aria-live="polite"></p>
-      <p class="note">You'll get an email with a confirmation link first. Only then do we add you. Every email has an unsubscribe link.
+      <p class="note">You'll get an email with a confirmation link first. Only then do we add you. Every newsletter has an unsubscribe link.
         Details in the <a href="https://blorbix.games/datenschutz.html">privacy policy</a>.</p>
     </form>
   </main>
@@ -75,7 +75,7 @@
       const email = form.email.value.trim();
       if (!EMAIL.test(email)) return show("Please enter a valid email address.", "err");
       if (!form.age.checked) return show("Please confirm that you are at least 16 years old.", "err");
-      if (form.website.value) return done(); // bot: pretend success, send nothing
+      if (form.hp.value) return done(); // bot: pretend success, send nothing
       btn.disabled = true;
       show("Sending …");
       try {
@@ -84,6 +84,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, name: "", segment: "blorbix-news", hp: "" }),
         });
+        if (res.status === 400) return show("Please check your email address.", "err");
         if (!res.ok) throw new Error(String(res.status));
         done();
       } catch {
