@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Neue Spiele per Mail – Blorbix Games</title>
+  <style>
+    @font-face { font-family: Rubik; src: url("../fonts/rubik-latin.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+    @font-face { font-family: Fredoka; src: url("../fonts/fredoka-latin.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+    :root { --bg: #15122e; --fg: #f6f3ff; --yellow: #ffe14d; --aqua: #17cdbe; --red: #ff4d5e; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
+           font: 18px/1.6 Rubik, "Trebuchet MS", system-ui, sans-serif; }
+    main { flex: 1; width: min(100%, 34rem); margin: 0 auto; padding: 2rem 1.25rem; text-align: center; }
+    img { width: 7rem; height: auto; }
+    h1 { margin: .5rem 0; font: 600 2rem/1.2 Fredoka, Rubik, sans-serif; }
+    p { margin: .75rem 0; }
+    form { margin-top: 1.5rem; display: grid; gap: 1rem; text-align: left; }
+    label.field { display: grid; gap: .35rem; font-weight: 500; }
+    input[type=email] { width: 100%; padding: .8rem 1rem; border-radius: 12px; border: 2px solid #ffffff44; background: #ffffff12;
+                        color: var(--fg); font: inherit; }
+    input[type=email]:focus-visible, input[type=checkbox]:focus-visible, button:focus-visible { outline: 3px solid var(--aqua); outline-offset: 2px; }
+    label.check { display: flex; gap: .65rem; align-items: flex-start; font-size: 1rem; }
+    input[type=checkbox] { width: 1.3rem; height: 1.3rem; flex: none; margin-top: .2rem; accent-color: var(--aqua); }
+    .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    button { padding: .9rem 1.5rem; border: 0; border-radius: 14px; background: var(--yellow); color: var(--bg);
+             font: 600 1.1rem Fredoka, Rubik, sans-serif; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: progress; }
+    .note { font-size: .9rem; color: #f6f3ffcc; }
+    #msg { min-height: 1.6rem; margin: 0; font-weight: 500; }
+    #msg.ok { color: var(--aqua); }
+    #msg.err { color: #ff8a96; }
+    footer { padding: 1.5rem; text-align: center; font-size: .9rem; }
+    footer a, .note a { color: var(--fg); }
+    footer a { margin: 0 .5rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../sprout.svg" alt="" width="112" height="112">
+    <h1>Neue Spiele per Mail</h1>
+    <p>Wir schreiben dir, wenn Blorbix Games ein neues Spiel herausbringt. Sonst nichts.</p>
+    <form id="form" novalidate>
+      <label class="field">E-Mail-Adresse
+        <input type="email" id="email" autocomplete="email" inputmode="email" required>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="age" required>
+        <span>Ich bin mindestens 16 Jahre alt</span>
+      </label>
+      <div class="hp" aria-hidden="true">
+        <label>Bitte leer lassen <input type="text" id="hp" tabindex="-1" autocomplete="off"></label>
+      </div>
+      <button type="submit" id="send">Anmelden</button>
+      <p id="msg" role="status" aria-live="polite"></p>
+      <p class="note">Du bekommst zuerst eine Mail mit einem Bestätigungslink. Erst danach tragen wir dich ein. Abmelden geht mit jeder Newsletter-Mail.
+        Details in der <a href="https://blorbix.games/datenschutz.html">Datenschutzerklärung</a>.</p>
+    </form>
+  </main>
+  <footer>
+    <a href="https://blorbix.games/impressum.html">Impressum</a>
+    <a href="https://blorbix.games/datenschutz.html">Datenschutz</a>
+    <a href="../" lang="en" id="lang">English</a>
+  </footer>
+  <script>
+    const ENDPOINT = "https://auth.solytics.de/t/blorbix/marketing/public/lead-capture";
+    document.getElementById("lang").search = location.search;
+    const form = document.getElementById("form"), msg = document.getElementById("msg"), btn = document.getElementById("send");
+    const show = (text, cls) => { msg.textContent = text; msg.className = cls || ""; };
+    const done = () => { form.reset(); show("Fast geschafft – falls du noch nicht eingetragen bist, bekommst du gleich eine Mail mit einem Bestätigungslink.", "ok"); };
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    // ?from=<edition> tells us which game edition the reader came from.
+    const from = (new URLSearchParams(location.search).get("from") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (btn.disabled) return;
+      const email = form.email.value.trim();
+      if (!EMAIL.test(email)) return show("Bitte gib eine gültige E-Mail-Adresse ein.", "err");
+      if (!form.age.checked) return show("Bitte bestätige, dass du mindestens 16 Jahre alt bist.", "err");
+      if (form.hp.value) return done(); // bot: pretend success, send nothing
+      btn.disabled = true;
+      show("Wird gesendet …");
+      try {
+        const res = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, name: "", segment: "blorbix-news-de", attributes: from ? { from } : {}, hp: "" }),
+          signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
+        });
+        if (res.status === 400) return show("Diese Adresse sieht nicht richtig aus.", "err");
+        if (!res.ok) throw new Error(String(res.status));
+        done();
+      } catch {
+        show("Das hat nicht geklappt. Bitte versuch es später noch mal.", "err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
