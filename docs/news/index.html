@@ -61,13 +61,17 @@
   <footer>
     <a href="https://blorbix.games/impressum.html">Imprint</a>
     <a href="https://blorbix.games/datenschutz.html">Privacy policy</a>
+    <a href="de/" lang="de" id="lang">Deutsch</a>
   </footer>
   <script>
     const ENDPOINT = "https://auth.solytics.de/t/blorbix/marketing/public/lead-capture";
+    document.getElementById("lang").search = location.search;
     const form = document.getElementById("form"), msg = document.getElementById("msg"), btn = document.getElementById("send");
     const show = (text, cls) => { msg.textContent = text; msg.className = cls || ""; };
     const done = () => { form.reset(); show("Almost done – if you are not on the list yet, you will get an email with a confirmation link.", "ok"); };
     const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    // ?from=<edition> tells us which game edition the reader came from.
+    const from = (new URLSearchParams(location.search).get("from") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -82,7 +86,7 @@
         const res = await fetch(ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, name: "", segment: "blorbix-news", hp: "" }),
+          body: JSON.stringify({ email, name: "", segment: "blorbix-news", attributes: from ? { from } : {}, hp: "" }),
           signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
         });
         if (res.status === 400) return show("Please check your email address.", "err");
