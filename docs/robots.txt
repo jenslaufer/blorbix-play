@@ -1,2 +1,5 @@
 User-agent: *
+# One More Bag is live: search and link-preview bots may read it.
+# Everything else stays blocked: previews, partner editions not yet public, Snooze.
+Allow: /one-more-bag/
 Disallow: /
