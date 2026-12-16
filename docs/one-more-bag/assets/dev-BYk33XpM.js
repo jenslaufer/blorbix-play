@@ -1,4 +1,4 @@
-import{d as e,f as t,l as n,u as r}from"./main-C0e5cdXR.js";var i=[`engine`,`preset`,`friction`,`gravity`,`density`,`speed`,`every`];function a(a,o,s,c=location.search){let l=r[2],u={engine:l.engine,preset:`lebendig`,friction:l.friction,gravity:l.gravity,density:1,speed:o.jolt.speed,every:o.jolt.every},d=document.createElement(`form`);d.className=`dev`,d.innerHTML=`
+import{d as e,f as t,l as n,u as r}from"./main-BsSsY_Ut.js";var i=[`engine`,`preset`,`friction`,`gravity`,`density`,`speed`,`every`];function a(a,o,s,c=location.search){let l=r[2],u={engine:l.engine,preset:`lebendig`,friction:l.friction,gravity:l.gravity,density:1,speed:o.jolt.speed,every:o.jolt.every},d=document.createElement(`form`);d.className=`dev`,d.innerHTML=`
     <label>engine <select name="engine">${Object.keys(n).map(e=>`<option>${e}</option>`).join(``)}</select></label>
     <label>preset <select name="preset">${Object.keys(e).map(e=>`<option>${e}</option>`).join(``)}</select></label>
     <label>friction <input name="friction" type="range" min="0" max="1.5" step="0.05"><output></output></label>
