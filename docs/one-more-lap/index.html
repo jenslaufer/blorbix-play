@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>One More Lap</title>
+<meta name="claude:search" content="One More Lap is a small top-down arcade racing game played with one thumb. Hold anywhere to drift, let go to fire a turbo, and race against the ghost of your best run. Seven tracks, from a desert loop to forest, park and harbour circuits, palm trees, grandstands, yellow car, tyre smoke. A one-button drift racer prototype.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#eeb469">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#eeb469;color:#fff3dc;color-scheme:light;overscroll-behavior:none;touch-action:none;
+  font:700 17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.good{color:#7df0c0}.bad{color:#ff9f8a}
+#light{position:fixed;inset:0;pointer-events:none;background:linear-gradient(160deg,rgba(255,226,150,.2),transparent 45%),radial-gradient(ellipse at 50% 58%,transparent 52%,rgba(60,18,60,.42) 115%)}
+#hud,#toast,#hint,#title,#over{position:fixed;left:0;right:0;pointer-events:none;text-align:center}
+#hud{top:10px;display:none}
+#hud div{display:inline-block;background:#2b2438;border-radius:14px;padding:6px 18px 8px;min-width:150px}
+#time{display:block;font-size:34px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+#lap,#best{display:block;font-size:14px}
+#best:empty{display:none}
+[data-mode=race] #hud{display:block}
+[data-mode=title] #bar span:first-child{visibility:hidden}
+#bar{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none}
+#bar span{display:grid;gap:8px}
+button{pointer-events:auto;touch-action:manipulation;width:46px;height:46px;border:0;border-radius:14px;background:#2b2438;color:#fff3dc;padding:11px}
+button:focus-visible{outline:3px solid #fff}
+button svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+button[aria-pressed=false]{opacity:.5}
+button .off{display:none}button[aria-pressed=false] .off{display:inline}
+#toast{top:21%;font-size:46px;font-weight:900;font-style:italic;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;-webkit-text-stroke:8px #2b2438;paint-order:stroke fill}
+#toast.show{opacity:1;transform:none;transition:none}
+#hint{bottom:9%;font-size:42px;font-weight:900;font-style:italic;opacity:0;transform:scale(.8);transition:opacity .12s,transform .18s cubic-bezier(.2,1.8,.4,1);-webkit-text-stroke:8px #2b2438;paint-order:stroke fill}
+#hint.show{opacity:1;transform:none}
+#title,#over{display:none;bottom:0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:#2b2438}
+[data-mode=title] #title,[data-mode=over] #over{display:block}
+[data-mode=over] #over{animation:up .22s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(60%)}}
+h1{margin:0 0 6px;font-size:min(46px,11.2vw);line-height:1;white-space:nowrap;font-weight:900;font-style:italic;color:#ffd21f}
+p{margin:0}
+#tracks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:560px;margin:14px auto 0}
+#tracks button{width:auto;height:auto;padding:7px 4px 6px;background:#3d3450;font:inherit;font-size:12.5px;letter-spacing:-.02em;line-height:1.25;opacity:1}
+#tracks button[aria-pressed=true]{background:#fff3dc;color:#2b2438}
+#tracks svg{width:100%;height:42px;stroke-width:150;stroke-linejoin:round}
+#tracks b,#tracks i{display:block;font-style:normal;font-variant-numeric:tabular-nums}#tracks i{font-weight:500}
+#pick{width:auto;height:auto;margin:12px auto 0;display:block;padding:12px 18px;font:inherit;background:#3d3450}
+.go{margin-top:16px;display:inline-block;background:#ffd21f;color:#2b2438;border-radius:14px;padding:12px 26px;font-size:20px;font-weight:900}
+#final{font-size:64px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+#laps{display:flex;justify-content:center;gap:18px;list-style:none;margin:10px 0 0;padding:0;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){#over{animation:none!important}}
+</style>
+</head>
+<body data-mode="title">
+<canvas id="c"></canvas><div id="light"></div>
+<div id="hud"><div><span id="time">0,00</span><span id="lap"></span><span id="best"></span></div></div>
+<div id="toast"></div>
+<div id="hint" aria-live="off"></div>
+<div id="title"><h1>One More Lap</h1><p>Halten zum Driften. Loslassen für den Turbo.</p><div id="tracks"></div><span class="go">Tippen und fahren</span></div>
+<div id="over"><div id="final"></div><p id="verdict"></p><ol id="laps"></ol><span class="go">Nochmal</span><button id="pick">Andere Strecke</button></div>
+<div id="bar">
+  <span>
+    <button id="again" aria-label="Neu starten"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/></svg></button>
+    <button id="menu" aria-label="Strecke wählen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </span>
+  <span>
+    <button id="sound" aria-label="Ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button id="shake" aria-label="Kamerawackeln"><svg viewBox="0 0 24 24"><path d="M8 5h8v14H8zM4 8v8M20 8v8"/><path class="off" d="M3 3l18 18"/></svg></button>
+  </span>
+</div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
