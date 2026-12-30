@@ -1,5 +1,7 @@
 User-agent: *
 # One More Bag is live: search and link-preview bots may read it.
+# One More Lap is linked from the homepage: link-preview bots may read it, its noindex keeps it out of search.
 # Everything else stays blocked: previews, partner editions not yet public, Snooze.
 Allow: /one-more-bag/
+Allow: /one-more-lap/
 Disallow: /

@@ -43,7 +43,7 @@ button .off{display:none}button[aria-pressed=false] .off{display:inline}
 #toast.show{opacity:1;transform:none;transition:none}
 #hint{bottom:9%;font-size:42px;font-weight:900;font-style:italic;opacity:0;transform:scale(.8);transition:opacity .12s,transform .18s cubic-bezier(.2,1.8,.4,1);-webkit-text-stroke:8px #2b2438;paint-order:stroke fill}
 #hint.show{opacity:1;transform:none}
-#title,#over{display:none;bottom:0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:#2b2438}
+#title,#over{display:none;bottom:0;padding:16px 16px calc(8px + env(safe-area-inset-bottom));background:#2b2438}
 [data-mode=title] #title,[data-mode=over] #over{display:block}
 [data-mode=over] #over{animation:up .22s cubic-bezier(.2,.9,.3,1)}
 @keyframes up{from{transform:translateY(60%)}}
@@ -55,9 +55,11 @@ p{margin:0}
 #tracks svg{width:100%;height:42px;stroke-width:150;stroke-linejoin:round}
 #tracks b,#tracks i{display:block;font-style:normal;font-variant-numeric:tabular-nums}#tracks i{font-weight:500}
 #pick{width:auto;height:auto;margin:12px auto 0;display:block;padding:12px 18px;font:inherit;background:#3d3450}
+.legal{margin-top:12px;font-size:13px;font-weight:500;line-height:1.5}.legal a{pointer-events:auto;touch-action:manipulation;display:inline-block;padding:9px 12px;color:inherit}
 .go{margin-top:16px;display:inline-block;background:#ffd21f;color:#2b2438;border-radius:14px;padding:12px 26px;font-size:20px;font-weight:900}
 #final{font-size:64px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
 #laps{display:flex;justify-content:center;gap:18px;list-style:none;margin:10px 0 0;padding:0;font-variant-numeric:tabular-nums}
+@media (max-height:480px){#title,#over{padding:10px 70px 4px}h1{font-size:32px}#tracks{grid-template-columns:repeat(7,minmax(0,1fr));max-width:none;margin-top:8px}#tracks svg{height:34px}.go{margin-top:8px;padding:8px 22px}.legal{margin-top:6px}#final{font-size:44px}#laps{margin-top:4px}#pick{margin-top:8px;padding:8px 16px}}
 @media (prefers-reduced-motion:reduce){#over{animation:none!important}}
 </style>
 </head>
@@ -66,16 +68,16 @@ p{margin:0}
 <div id="hud"><div><span id="time">0,00</span><span id="lap"></span><span id="best"></span></div></div>
 <div id="toast"></div>
 <div id="hint" aria-live="off"></div>
-<div id="title"><h1>One More Lap</h1><p>Halten zum Driften. Loslassen für den Turbo.</p><div id="tracks"></div><span class="go">Tippen und fahren</span></div>
-<div id="over"><div id="final"></div><p id="verdict"></p><ol id="laps"></ol><span class="go">Nochmal</span><button id="pick">Andere Strecke</button></div>
+<div id="title"><h1>One More Lap</h1><p data-t="how">Halten zum Driften. Loslassen für den Turbo.</p><div id="tracks"></div><span class="go" data-t="go">Tippen und fahren</span><p class="legal"><span data-t="age">Ab 0 Jahren · Keine In-Game-Käufe · Einstufung durch Anbieter</span><br><a href="https://blorbix.games/impressum.html" data-t="imprint">Impressum</a><a href="https://blorbix.games/datenschutz.html" data-t="privacy">Datenschutz</a></p></div>
+<div id="over"><div id="final"></div><p id="verdict"></p><ol id="laps"></ol><span class="go" data-t="again">Nochmal</span><button id="pick" data-t="pick">Andere Strecke</button></div>
 <div id="bar">
   <span>
-    <button id="again" aria-label="Neu starten"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/></svg></button>
-    <button id="menu" aria-label="Strecke wählen"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="again" aria-label="Neu starten" data-label="restart"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3v5h5"/></svg></button>
+    <button id="menu" aria-label="Strecke wählen" data-label="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </span>
   <span>
-    <button id="sound" aria-label="Ton"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/><path class="off" d="M3 3l18 18"/></svg></button>
-    <button id="shake" aria-label="Kamerawackeln"><svg viewBox="0 0 24 24"><path d="M8 5h8v14H8zM4 8v8M20 8v8"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button id="sound" aria-label="Ton" data-label="sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 0 1 0 6"/><path class="off" d="M3 3l18 18"/></svg></button>
+    <button id="shake" aria-label="Kamerawackeln" data-label="shake"><svg viewBox="0 0 24 24"><path d="M8 5h8v14H8zM4 8v8M20 8v8"/><path class="off" d="M3 3l18 18"/></svg></button>
   </span>
 </div>
 <script type="module" src="src/game.js"></script>

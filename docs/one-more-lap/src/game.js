@@ -1,5 +1,6 @@
 import { DT, laps, T, track, at, wrap, newRace, step, setTrack, outline } from './sim.js';
 import { TRACKS } from './tracks.js';
+import { L, lang, trackName } from './text.js';
 import { advice, makeBot } from './bot.js';
 import { C, buildWorld, buildSome, drawWorld, drawTall, mark, fadeMarks, disc } from './world.js';
 import { drawCar } from './car.js';
@@ -34,14 +35,14 @@ function press(id) {
   if (mode === 'over') { if (performance.now() - overAt > 350) start(); return; }
   down.add(id);
 }
-addEventListener('pointerdown', e => { if (!e.target.closest('button') && e.button === 0) press(e.pointerId); });
+addEventListener('pointerdown', e => { if (!e.target.closest('button, a') && e.button === 0) press(e.pointerId); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { unlock(); down.delete(e.pointerId); });
 addEventListener('blur', () => down.clear());
 addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('touchstart', e => { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchstart', e => { if (!e.target.closest('button, a')) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.code === 'KeyR') return start();
-  if (e.code !== 'Space' || e.target.closest?.('button')) return;
+  if (e.code !== 'Space' || e.target.closest?.('button, a')) return;
   e.preventDefault();
   if (!e.repeat) press('key');
 });
@@ -55,7 +56,7 @@ function options() {
 
 function choose(t) {
   current = t; save('track', t.key); setTrack(t); best = load(slot(t), null);
-  buildWorld(t.theme, t.name); toTitle();
+  buildWorld(t.theme, trackName(t)); toTitle();
 }
 function toTitle() {
   mode = 'title'; s = newRace(); prev = { ...s }; bits = []; wheels = null; runs = 0; down.clear(); demo = makeBot('good');
@@ -67,7 +68,7 @@ function cards() {
     const p = outline(t), xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs) - 130, y = Math.min(...ys) - 130;
     const b = document.createElement('button'), time = (t === current ? best : load(slot(t), null))?.time;
     b.setAttribute('aria-pressed', t === current);
-    b.innerHTML = `<svg viewBox="${x} ${y} ${Math.max(...xs) + 130 - x} ${Math.max(...ys) + 130 - y}"><path d="M${p.map(q => q.map(Math.round).join(' ')).join('L')}Z"/></svg><b>${t.name}</b><i>${time ? fmt(time) : '–'}</i>`;
+    b.innerHTML = `<svg viewBox="${x} ${y} ${Math.max(...xs) + 130 - x} ${Math.max(...ys) + 130 - y}"><path d="M${p.map(q => q.map(Math.round).join(' ')).join('L')}Z"/></svg><b>${trackName(t)}</b><i>${time ? fmt(time) : '–'}</i>`;
     b.onclick = () => { unlock(); choose(t); };
     return b;
   }));
@@ -84,8 +85,8 @@ function start() {
   acc = freeze = trauma = punch = kick = turbos = sector = 0;
   Object.assign(cam, { x: s.x, y: s.y, a: s.dir });
   document.body.dataset.mode = mode;
-  $('best').textContent = best ? `Bestzeit ${fmt(best.time)}` : '';
-  $('lap').textContent = `Runde 1/${laps}`;
+  $('best').textContent = best ? L.best(fmt(best.time)) : '';
+  $('lap').textContent = L.lap(1, laps);
   toast('');
 }
 
@@ -112,12 +113,12 @@ function react(e) {
     if (loud()) { play.turbo(lv); buzz(15 + lv * 15); }
     burst(10 + lv * 8, LEVEL[lv]);
   } else if (e === 'wall') { trauma = 0.6; if (loud()) { play.wall(); buzz(40); } }
-  else if (e === 'lost') { if (loud()) { play.lost(); toast('Turbo weg', 'bad'); } }
+  else if (e === 'lost') { if (loud()) { play.lost(); toast(L.lost, 'bad'); } }
   else if (e === 'grass') trauma = Math.max(trauma, 0.22);
   else if (e === 'lap' && loud()) {
     play.lap();
     const n = s.lapSteps.length;
-    $('lap').textContent = n === laps - 1 ? 'Letzte Runde' : `Runde ${n + 1}/${laps}`;
+    $('lap').textContent = L.lap(n + 1, laps);
   } else if (e === 'finish' && loud()) finish();
 }
 const buzz = ms => { if (opt.shake) navigator.vibrate?.(ms); };
@@ -130,7 +131,7 @@ function finish() {
   if (record) { best = { time: s.time, laps: lapTimes, start: s.startStep, f: rec }; save(slot(current), best); }
   mode = 'over'; overAt = performance.now(); document.body.dataset.mode = mode; down.clear();
   $('final').textContent = fmt(s.time);
-  $('verdict').textContent = old === undefined ? 'Dein Geist fährt ab jetzt mit' : record ? `Neue Bestzeit, ${fmt(old - s.time)} schneller` : `${fmt(s.time - old)} hinter deinem Geist`;
+  $('verdict').textContent = old === undefined ? L.first : record ? L.record(fmt(old - s.time)) : L.behind(fmt(s.time - old));
   $('verdict').className = record ? 'good' : 'bad';
   const fast = Math.min(...lapTimes);
   $('laps').replaceChildren(...lapTimes.map(t => Object.assign(document.createElement('li'), { textContent: fmt(t), className: t === fast ? 'good' : '' })));
@@ -156,7 +157,7 @@ function toast(text, cls = '') {
   void t.offsetWidth; t.className = `show ${cls}`;
   toastTimer = setTimeout(() => { t.className = cls; }, 900);
 }
-const fmt = t => t.toFixed(2).replace('.', ',');
+const fmt = t => (lang === 'de' ? t.toFixed(2).replace('.', ',') : t.toFixed(2));
 
 /* ---------- tyre marks, smoke, sparks ---------- */
 function rear() {
@@ -298,8 +299,8 @@ function hint() {
   let text = '';
   if (mode === 'race' && !trained && turbos < 5) {
     const want = advice(s, 20); // early enough for a human reaction
-    if (want && !s.drift && !s.turbo) text = 'Halten!';
-    else if (!want && s.drift && s.level) text = 'Loslassen!';
+    if (want && !s.drift && !s.turbo) text = L.hold;
+    else if (!want && s.drift && s.level) text = L.release;
   }
   if (text !== hintText) { hintText = text; if (text) $('hint').textContent = text; $('hint').className = text ? 'show' : ''; }
 }
