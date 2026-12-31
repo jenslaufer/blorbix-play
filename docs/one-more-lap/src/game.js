@@ -4,6 +4,7 @@ import { L, lang, trackName } from './text.js';
 import { advice, makeBot } from './bot.js';
 import { C, buildWorld, buildSome, drawWorld, drawTall, mark, fadeMarks, disc } from './world.js';
 import { drawCar } from './car.js';
+import { CARS, PLANS, SHOP, WITHDRAW_URL, access, createShop, lasting, openPlans } from './garage.js';
 import { playIntro } from './intro.js';
 import { unlock, setMuted, drive, play } from './audio.js';
 
@@ -22,6 +23,17 @@ setTrack(current);
 let best = load(slot(current), null); // { time, laps, start, f: [x, y, heading*100, pos, ...] }
 const opt = load('opt', { sound: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches });
 
+/* ---------- garage: looks only, never faster ---------- */
+const shop = createShop(undefined, { load, save }), tried = new Set();
+let chosen = false; // a look picked in this visit beats the saved one
+const may = key => access(key, { owned: shop.owned, tried, shop: SHOP });
+const usable = key => !['locked', 'hidden'].includes(may(key));
+const wear = { car: 'yellow', night: false, ...load('wear', {}) }; // stored only when free or owned, so a trial ends with the visit
+const mine = key => ['free', 'owned'].includes(may(key));
+function keepWear() { if (shop.state === 'ready') save('wear', lasting(wear, load('wear', {}), mine)); }
+function undress() { if (!usable(wear.car)) wear.car = 'yellow'; if (!usable('night')) wear.night = false; }
+const trialKeys = () => [wear.car, ...(wear.night ? ['night'] : [])].filter(k => may(k) === 'trial');
+
 /* ---------- state ---------- */
 let mode = 'title', s = newRace(), prev = { ...s }, rec = [], demo = makeBot('good');
 let acc = 0, last = 0, freeze = 0, trauma = 0, punch = 0, kick = 0, overAt = 0, clock = 0, turbos = 0, sector = 0;
@@ -33,6 +45,7 @@ const down = new Set();
 function press(id) {
   unlock();
   if (mode === 'title') return start();
+  if (mode === 'garage') return; // only its buttons count
   if (mode === 'over') { if (performance.now() - overAt > 350) start(); return; }
   down.add(id);
 }
@@ -40,7 +53,7 @@ addEventListener('pointerdown', e => { if (!e.target.closest('button, a') && e.b
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { unlock(); down.delete(e.pointerId); });
 addEventListener('blur', () => down.clear());
 addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('touchstart', e => { if (!e.target.closest('button, a')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchstart', e => { if (!e.target.closest('button, a, #shop')) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.code === 'KeyR') return start();
   if (e.code !== 'Space' || e.target.closest?.('button, a')) return;
@@ -60,7 +73,7 @@ function choose(t) {
   buildWorld(t.theme, trackName(t)); toTitle();
 }
 function toTitle() {
-  mode = 'title'; s = newRace(); prev = { ...s }; bits = []; wheels = null; runs = 0; down.clear(); demo = makeBot('good');
+  mode = 'title'; undress(); s = newRace(); prev = { ...s }; bits = []; wheels = null; runs = 0; down.clear(); demo = makeBot('good');
   acc = freeze = trauma = punch = kick = 0; Object.assign(cam, { x: s.x, y: s.y, a: s.dir });
   document.body.dataset.mode = mode; cards(); toast('');
 }
@@ -80,7 +93,51 @@ $('pick').onclick = $('menu').onclick = e => {
   toTitle();
 };
 
+const LOCK = '<svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+let offered = '', noPrices = false;
+async function garage() {
+  toTitle(); mode = 'garage'; document.body.dataset.mode = mode; offered = ''; showGarage();
+  await shop.loadPrices();
+  noPrices = !Object.keys(PLANS).some(p => shop.price(p, lang));
+  if (mode === 'garage') showGarage();
+}
+function showGarage() {
+  const wearing = trialKeys();
+  $('note').textContent = offered || L[shop.state] || (noPrices ? L.payFailed : wearing.length ? L.trialHint : L.looks);
+  $('cars').replaceChildren(...CARS.map(car => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), p = c.getContext('2d');
+    c.width = 240; c.height = 144; p.scale(3, 3); drawCar(p, 40, 24, 0, { look: car, flat: true });
+    b.append(c, L.cars[car]); b.setAttribute('aria-pressed', wear.car === car);
+    if (!mine(car)) b.insertAdjacentHTML('beforeend', LOCK);
+    b.onclick = () => choice(car, () => { wear.car = car; });
+    return b;
+  }));
+  $('night').textContent = `${L.night}: ${wear.night ? L.on : L.off}`; $('night').setAttribute('aria-pressed', wear.night);
+  if (!mine('night')) $('night').insertAdjacentText('beforeend', ' 🔒');
+  $('plans').replaceChildren(...openPlans(shop.owned).filter(p => shop.state === 'ready' && shop.price(p, lang)).map(p => {
+    const b = document.createElement('button'); b.append(L.plans[p], Object.assign(document.createElement('b'), { textContent: shop.price(p, lang) }));
+    b.onclick = () => pay(() => shop.buy(p));
+    return b;
+  }));
+}
+function choice(key, set) {
+  unlock(); offered = '';
+  if (usable(key)) { set(); chosen = true; keepWear(); } else offered = L.lockedHint;
+  showGarage();
+}
+async function pay(open) {
+  try { offered = (await open()) ? '' : L.preview; } catch { offered = L.payFailed; }
+  showGarage();
+}
+$('night').onclick = () => choice('night', () => { wear.night = !wear.night; });
+$('garage').onclick = $('keep').onclick = e => { e.currentTarget.blur(); if (mode !== 'over' || performance.now() - overAt >= 700) garage(); };
+$('drive').onclick = e => { e.currentTarget.blur(); unlock(); start(); };
+$('restore').onclick = () => { if (confirm(L.restoreHint)) pay(() => shop.restore()); };
+$('withdraw').href = WITHDRAW_URL;
+$('garage').hidden = !SHOP;
+
 function start() {
+  undress();
   if (runs++) fadeMarks();
   mode = 'race'; s = newRace(); prev = { ...s }; rec = []; bits = []; wheels = null; down.clear();
   acc = freeze = trauma = punch = kick = turbos = sector = 0;
@@ -96,7 +153,7 @@ function tick() {
   prev = { x: s.x, y: s.y, dir: s.dir, slip: s.slip };
   const pressed = mode === 'race' ? down.size > 0 : demo(s);
   step(s, pressed);
-  if (mode === 'title' && s.finished) { s.finished = false; s.lapSteps = []; s.pos -= track.length * laps; s.startStep = s.steps; }
+  if (mode !== 'race' && mode !== 'over' && s.finished) { s.finished = false; s.lapSteps = []; s.pos -= track.length * laps; s.startStep = s.steps; }
   if (mode === 'race' && s.steps % REC === 0) rec.push(Math.round(s.x), Math.round(s.y), Math.round((s.dir + s.slip) * 100), s.pos);
   for (const e of s.events) react(e);
   tyres();
@@ -136,6 +193,8 @@ function finish() {
   $('verdict').className = record ? 'good' : 'bad';
   const fast = Math.min(...lapTimes);
   $('laps').replaceChildren(...lapTimes.map(t => Object.assign(document.createElement('li'), { textContent: fmt(t), className: t === fast ? 'good' : '' })));
+  const trial = trialKeys(); trial.forEach(k => tried.add(k)); // one race each
+  $('keep').hidden = !trial.length; $('keep').textContent = trial.map(k => L.cars[k] ?? L.night).join(' + ') + ': ' + L.keep;
   play.finish(record);
 }
 
@@ -228,14 +287,29 @@ function draw(al, dt) {
   g.globalAlpha = 1;
   charge(x, y, dir + slip);
   if (s.level) glow(LEVEL[s.level], x - Math.cos(dir + slip) * 22, y - Math.sin(dir + slip) * 22, 50 + kick * 40, 0.4 + kick * 0.35);
-  drawCar(g, x, y, dir + slip, { steer: -slip * 0.8, roll: -slip * 3.4, stretch: punch * 0.22 - kick * 0.06, brake: !!s.drift });
+  drawCar(g, x, y, dir + slip, { look: wear.car, steer: -slip * 0.8, roll: -slip * 3.4, stretch: punch * 0.22 - kick * 0.06, brake: !!s.drift });
   if (s.turbo) flame(x, y, dir + slip);
   g.lineCap = 'round'; g.lineWidth = 3.5;
   for (const b of bits) if (!b.r) { g.strokeStyle = b.c; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * 0.035, b.y - b.vy * 0.035); g.stroke(); }
   drawTall(g, x + Math.cos(cam.a) * 90, y + Math.sin(cam.a) * 90, Math.hypot(W, H) * 0.75 / zoom, clock);
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (wear.night) darkness(ax, ay, zoom, dir + slip - cam.a - Math.PI / 2);
   if (s.turbo) speedLines();
+}
+
+// Night: a dark sheet with the headlights cut out, at a quarter of the size because it is all soft edges.
+const dusk = document.createElement('canvas'), dk = dusk.getContext('2d');
+function darkness(x, y, zoom, a) {
+  const w = Math.ceil(W / 4), h = Math.ceil(H / 4);
+  if (dusk.width !== w || dusk.height !== h) { dusk.width = w; dusk.height = h; }
+  dk.setTransform(1, 0, 0, 1, 0, 0); dk.globalCompositeOperation = 'source-over'; dk.clearRect(0, 0, w, h);
+  dk.fillStyle = 'rgba(14,12,52,.74)'; dk.fillRect(0, 0, w, h); dk.globalCompositeOperation = 'destination-out';
+  dk.setTransform(zoom / 4, 0, 0, zoom / 4, x / 4, y / 4); dk.rotate(a);
+  const hole = (cx, r, alpha) => { const f = dk.createRadialGradient(cx, 0, 0, cx, 0, r); f.addColorStop(0, `rgba(0,0,0,${alpha})`); f.addColorStop(1, 'rgba(0,0,0,0)'); dk.fillStyle = f; return f; };
+  hole(0, 150, 0.95); dk.fillRect(-150, -150, 300, 300);
+  hole(-20, 680, 0.34); for (let spread = 0.16; spread < 0.62; spread += 0.055) { dk.beginPath(); dk.moveTo(-20, 0); dk.arc(-20, 0, 680, -spread, spread); dk.fill(); } // nested cones, soft at the sides
+  g.drawImage(dusk, 0, 0, W, H);
 }
 // Additive light
 function glow(color, x, y, r, a) {
@@ -271,7 +345,7 @@ function ghost(al) {
   if (p >= n - 1.01) return;
   const mix = j => f[i + j] + (f[i + 4 + j] - f[i + j]) * k;
   const apart = Math.min(1, Math.hypot(mix(0) - s.x, mix(1) - s.y) / 90); // step back while it overlaps your car
-  glow('#6fc8ff', mix(0), mix(1), 50, 0.28 * apart); g.globalAlpha = 0.3 + 0.4 * apart; drawCar(g, mix(0), mix(1), mix(2) / 100, { ghost: true }); g.globalAlpha = 1;
+  glow('#6fc8ff', mix(0), mix(1), 50, 0.28 * apart); g.globalAlpha = 0.3 + 0.4 * apart; drawCar(g, mix(0), mix(1), mix(2) / 100, { look: 'ghost' }); g.globalAlpha = 1;
 }
 
 // Ring segment behind the car: fills with the next charge level
@@ -319,7 +393,18 @@ function frame(now) {
 }
 
 // Read-only window for the browser test
-window.__lap = { get s() { return s; }, get mode() { return mode; }, get best() { return best; }, advice: () => advice(s) };
+window.__lap = { get s() { return s; }, get mode() { return mode; }, get best() { return best; }, wear, advice: () => advice(s) };
 resize(); options(); choose(current);
-if ($('intro')) playIntro($('intro'), L.age, opt.sound); // absent only with a stale cached page
+if ($('intro')) playIntro($('intro'), SHOP ? L.agePaid : L.age, opt.sound); // absent only with a stale cached page
 requestAnimationFrame(frame);
+if (SHOP) {
+  document.querySelector('[data-t=age]').textContent = L.agePaid;
+  const back = new URLSearchParams(location.search).has('extcharge'); // from the payment or login page
+  shop.load().then(news => {
+    if (!chosen && shop.state === 'ready') Object.assign(wear, load('wear', {})); // bought looks count only now
+    undress(); if (chosen) keepWear();
+    if (mode === 'garage') { offered = L[news] ?? ''; showGarage(); } else if (news) toast(L[news]);
+  });
+  if (back || shop.state === 'confirming') garage(); // there the news waits behind the intro
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); // Back revives the old page, which still sells what was just paid
+}
