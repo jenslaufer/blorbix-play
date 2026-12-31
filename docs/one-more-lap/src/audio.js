@@ -1,9 +1,10 @@
 // All sound is synthesised: engine, tyres, sparks, turbo.
+import { claimJingle, playJingle } from './jingle.js';
 let ctx, master, engine, engine2, engineGain, filter, tyres, tyreFilter, noise, muted = false;
 
 export function unlock() {
   try {
-    if (!ctx) build();
+    if (!ctx) { build(); if (!muted && claimJingle()) playJingle(ctx, master, ctx.currentTime + 0.05); }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   } catch { ctx = null; } // no audio: the game stays playable
 }

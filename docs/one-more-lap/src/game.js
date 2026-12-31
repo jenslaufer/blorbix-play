@@ -4,6 +4,7 @@ import { L, lang, trackName } from './text.js';
 import { advice, makeBot } from './bot.js';
 import { C, buildWorld, buildSome, drawWorld, drawTall, mark, fadeMarks, disc } from './world.js';
 import { drawCar } from './car.js';
+import { playIntro } from './intro.js';
 import { unlock, setMuted, drive, play } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -320,4 +321,5 @@ function frame(now) {
 // Read-only window for the browser test
 window.__lap = { get s() { return s; }, get mode() { return mode; }, get best() { return best; }, advice: () => advice(s) };
 resize(); options(); choose(current);
+if ($('intro')) playIntro($('intro'), L.age, opt.sound); // absent only with a stale cached page
 requestAnimationFrame(frame);
